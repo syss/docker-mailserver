@@ -836,6 +836,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../account-management/supplementary/app-passwords/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  App-Specific Passwords
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../account-management/supplementary/master-accounts/" class="md-nav__link">
         
   
@@ -1458,6 +1485,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Logs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#forward-logs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Forward Logs
       </span>
     </span>
   </a>
@@ -3024,6 +3062,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#forward-logs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Forward Logs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3155,7 +3204,7 @@
 </ul>
 </div>
 <h3 id="mail-sent-from-dms-does-not-arrive-at-destination">Mail sent from DMS does not arrive at destination</h3>
-<p>Find the test message's Postfix queue ID in the <a href="#logs">mail logs</a>. If Amavis is enabled (<code>ENABLE_AMAVIS=1</code>), look for the <code>postfix/smtp-amavis</code> entry with the original queue ID. A successful handoff to Amavis is not outbound delivery. Use the new ID shown after <code>queued as</code> in the SMTP response to trace the message after Amavis passes it back to Postfix.</p>
+<p>Find the test message's Postfix queue ID in the <a href="#logs">mail logs</a>. If Amavis is enabled (<code>DMS_ENABLE_AMAVIS=1</code>), look for the <code>postfix/smtp-amavis</code> entry with the original queue ID. A successful handoff to Amavis is not outbound delivery. Use the new ID shown after <code>queued as</code> in the SMTP response to trace the message after Amavis passes it back to Postfix.</p>
 <p>For each expected recipient, look for a <code>postfix/smtp</code> entry with the resulting queue ID and the matching <code>to=&lt;...&gt;</code>. Check the latest delivery attempt for that recipient:</p>
 <ul>
 <li><code>status=deferred</code>: Postfix will retry. Read the reason in parentheses and look for a later attempt.</li>
@@ -3175,11 +3224,11 @@
 <li><code>warning: do not list domain domain.fr in BOTH mydestination and virtual_mailbox_domains</code></li>
 <li><code>Recipient address rejected: User unknown in local recipient table</code></li>
 </ul>
-<p>If your logs look like this, you likely have <a href="https://github.com/docker-mailserver/docker-mailserver/issues/3679#issuecomment-1837609043">assigned the same FQDN to the DMS <code>hostname</code> and your mail accounts</a> which is not supported by default. You can either adjust your DMS <code>hostname</code> or follow <a href="../../faq/#can-i-use-a-nakedbare-domain-ie-no-hostname">this FAQ advice</a></p>
+<p>If your logs look like this, you likely have <a href="https://github.com/docker-mailserver/docker-mailserver/issues/3679#issuecomment-1837609043">assigned the same FQDN to <code>DMS_FQDN</code> and your mail accounts</a> which is not supported by default. You can either adjust <code>DMS_FQDN</code> or follow <a href="../../faq/#can-i-use-a-nakedbare-domain-ie-no-hostname">this FAQ advice</a></p>
 <p>It is also possible that <a href="https://github.com/docker-mailserver/docker-mailserver/issues/3679#issuecomment-1848083358">DMS services are temporarily unavailable</a> when configuration changes are detected, producing the 2nd error. Certificate updates may be a less obvious trigger.</p>
 <h2 id="steps-for-debugging-dms">Steps for Debugging DMS</h2>
 <ol>
-<li><strong>Increase log verbosity</strong>: Very helpful for troubleshooting problems during container startup. Set the environment variable <a href=".././environment/#log_level"><code>LOG_LEVEL</code></a> to <code>debug</code> or <code>trace</code>.</li>
+<li><strong>Increase log verbosity</strong>: Very helpful for troubleshooting problems during container startup. Set the environment variable <a href=".././environment/#dms_log_level"><code>DMS_LOG_LEVEL</code></a> to <code>debug</code> or <code>trace</code>.</li>
 <li><strong>Use error logs as a search query</strong>: Try <a href="https://github.com/docker-mailserver/docker-mailserver/issues">finding an <em>existing issue</em></a> or <em>search engine result</em> from any errors in your container log output. Often you'll find answers or more insights. If you still need to open an issue, sharing links from your search may help us assist you. The mail server log can be acquired by running <code>docker logs &lt;CONTAINER NAME&gt;</code> (<em>or <code>docker logs -f &lt;CONTAINER NAME&gt;</code> if you want to follow the log</em>).</li>
 <li><strong>Inspect the logs of the service that is failing</strong>: We provide a dedicated paragraph on this topic <a href="#logs">further down below</a>.</li>
 <li><strong>Understand the basics of mail servers</strong>: Especially for beginners, make sure you read our <a href="../../introduction/">Introduction</a> and <a href="../../usage/">Usage</a> articles.</li>
@@ -3201,6 +3250,42 @@
 <li><code>/var/log/supervisor/&lt;SERVICE&gt;.log</code></li>
 </ul>
 <p>You may use <code>nano</code> (a text editor) to edit files, while <code>less</code> (a file viewer) and <code>tail</code>/<code>cat</code> are useful tools to inspect the contents of logs.</p>
+<h4 id="forward-logs">Forward Logs</h4>
+<p>DMS uses rsyslog, which can <a href="https://docs.rsyslog.com/doc/configuration/modules/omfwd.html">forward the logs</a> to another service (<em>e.g. a syslog server, or <a href="https://vector.dev/docs/reference/configuration/sources/syslog/">Vector</a> in a separate container</em>). Unlike <code>docker logs</code>, this keeps the service and the severity of messages sent to syslog, and can include the log of Rspamd.</p>
+<ol>
+<li>
+<p>Create <code>docker-data/dms/config/rsyslog-forward.conf</code>, and replace <code>logs.example.com</code> and <code>514</code> with the address and port of your log receiver:</p>
+<div class="highlight"><pre><span></span><code>ruleset(name="forward") {
+  # The queue keeps up to 10000 messages in memory while the receiver is unavailable, and discards new ones when it is full
+  action(type="omfwd" target="logs.example.com" port="514" protocol="tcp"
+    template="RSYSLOG_ForwardFormat" action.resumeRetryCount="-1"
+    queue.type="LinkedList" queue.size="10000" queue.timeoutEnqueue="0")
+}
+
+# All messages sent to syslog, such as those of Postfix and Dovecot
+*.* call forward
+
+# Rspamd writes to a file instead of syslog
+module(load="imfile")
+input(type="imfile" File="/var/log/mail/rspamd.log" Tag="rspamd:" Facility="mail"
+  reopenOnTruncate="on" freshStartTail="on" ruleset="forward")
+</code></pre></div>
+</li>
+<li>
+<p>Mount this file in <code>compose.yaml</code>, then run <code>docker compose up -d --force-recreate</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">services</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">mailserver</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">volumes</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">./docker-data/dms/config/rsyslog-forward.conf:/etc/rsyslog.d/forward.conf:ro</span>
+</code></pre></div>
+</li>
+</ol>
+<p>Other services that write to a file, such as ClamAV (<em><code>clamav.log</code></em>) and Fail2Ban (<em><code>fail2ban.log</code></em>), need their own <code>input(...)</code>. Messages read from a file all have the severity <code>notice</code>.</p>
+<p>DMS still writes its own log files, so <code>docker logs</code>, Fail2Ban and the reports of pflogsumm and logwatch work as before.</p>
+<div class="admonition warning">
+<p class="admonition-title">Logs are forwarded without encryption</p>
+<p>The logs contain personal data, such as mail and IP addresses. Only forward them within a network that you trust.</p>
+</div>
 <h2 id="compatibility">Compatibility</h2>
 <p>It's possible that the issue you're experiencing is due to a compatibility conflict.</p>
 <p>This could be from outdated software, or running a system that isn't able to provide you newer software and kernels. You may want to verify if you can reproduce the issue on a system that is not affected by these concerns.</p>
@@ -3232,6 +3317,14 @@
 <div class="admonition warning">
 <p class="admonition-title">Network storage (NFS, SMB / CIFS)</p>
 <p>Network storage is not tested by the DMS project and has caused various problems, such as denied <code>chown</code> calls or misbehaving services. Prefer local bind mounts or named volumes (<em>in particular for <code>/var/mail-state</code></em>), and copy backups to the remote storage instead. If you need NFS for mail storage, read the <a href="https://doc.dovecot.org/main/core/config/nfs.html">Dovecot documentation on NFS</a> first.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">ACLs that make new files executable (<em>e.g. on TrueNAS</em>)</p>
+<p>Postfix marks a queue file as complete by making it executable. If an ACL on the volume makes every new file executable, Postfix can read mail before it is complete. Such mail can end up in the <code>corrupt</code> queue instead of the mailbox, and the log then contains <code>invalid size record</code> (<a href="https://github.com/docker-mailserver/docker-mailserver/issues/5006">#5006</a>).</p>
+<p>To check this, run the following command. It must print <code>-rw-------</code>:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>&lt;CONTAINER<span class="w"> </span>NAME&gt;<span class="w"> </span>bash<span class="w"> </span>-c<span class="w"> </span><span class="s1">'cd /var/mail-state/spool-postfix/incoming &amp;&amp; umask 077 &amp;&amp; touch dms-test &amp;&amp; stat -c %A dms-test; rm -f dms-test'</span>
+</code></pre></div>
+<p>Otherwise, use storage without such an ACL for <code>/var/mail-state</code>.</p>
 </div>
 <h3 id="system">System</h3>
 <ul>
