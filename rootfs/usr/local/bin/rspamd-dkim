@@ -145,7 +145,8 @@ function _parse_arguments() {
     shift 2
   done
 
-  return 0
+  # Rspamd converts the domain of a mail to lower case before it looks for the key:
+  DOMAIN=${DOMAIN,,}
 }
 
 function _preflight_checks() {
@@ -163,6 +164,16 @@ function _preflight_checks() {
   chown _rspamd:_rspamd "${RSPAMD_DMS_DKIM_D}"
 
   SELECTOR_MAP_FILE="${RSPAMD_DMS_D}/dkim_selectors.map"
+
+  # With `use_esld = true`, Rspamd signs mail from `dept.example.com` with the key of `example.com` (the "effective
+  # second-level domain", from its list of public suffixes). It would never use a key of `dept.example.com`:
+  local ESLD
+  ESLD=$(rspamadm lua -b <(echo 'require("rspamd_url").init("/usr/share/rspamd/effective_tld_names.dat")
+    print(require("rspamd_util").get_tld(io.read()))') <<<"${DOMAIN}" 2>/dev/null) || ESLD=''
+  USE_ESLD='true'
+  if [[ -n ${ESLD} ]] && [[ ${ESLD} != "${DOMAIN}" ]]; then
+    USE_ESLD='false'
+  fi
 }
 
 function _create_keys() {
@@ -242,7 +253,9 @@ sign_local = false;
 
 use_domain = "header";
 use_redis = false; # don't change unless Redis also provides the DKIM keys
-use_esld = true;
+# - true:  mail from 'sub.example.com' is signed with the key of 'example.com'
+# - false: mail from 'sub.example.com' is signed only if there is a key for this domain
+use_esld = ${USE_ESLD};
 allow_username_mismatch = true;
 
 check_pubkey = true; # you want to use this in the beginning
@@ -294,6 +307,11 @@ function _check_signing_conf_uses_key() {
   local CONFIG
   # Effective config without comments:
   CONFIG=$(rspamadm configdump dkim_signing 2>/dev/null) || CONFIG=''
+
+  if [[ ${USE_ESLD} == 'false' ]] && ! grep -q -x -F 'use_esld = false;' <<<"${CONFIG}"; then
+    _log 'warn' "Your 'dkim_signing.conf' was not changed and does not use the new key, because '${DOMAIN}' is a subdomain. To use it, set 'use_esld = false;' - mail from a subdomain without a key of its own is not signed then"
+    return 0
+  fi
 
   # Key path set explicitly, e.g. in a 'domain' block:
   grep -q -F "path = \"${PRIVATE_KEY_FILE}\";" <<<"${CONFIG}" && return 0

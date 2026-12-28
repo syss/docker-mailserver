@@ -147,6 +147,14 @@ function teardown_file() { _default_teardown ; }
   __check_default_signing_config
 }
 
+# Rspamd looks for the key in lower case:
+@test "argument 'domain' is converted to lower case" {
+  __create_key 'rsa' 'mail' 'Upper.Test'
+  __log_is_free_of_warnings_and_errors
+  __check_key_files_are_present '/tmp/docker-mailserver/rspamd/dkim/upper.test-mail'
+  __check_selector_map_entry 'upper.test' 'mail'
+}
+
 @test "argument 'keytype' is applied correctly" {
   _run_in_container setup config dkim keytype foobar
   assert_failure
@@ -293,6 +301,33 @@ function teardown_file() { _default_teardown ; }
 
   __send_authenticated_submission 'dkim-submission'
   __assert_signature_count 'dkim-submission' 1
+}
+
+# `example.com` is used here because `use_esld` has no effect on domains with an unknown TLD like `.test`.
+@test 'mail from an authenticated user is signed with the key of a subdomain' {
+  local DOMAIN_NAME='dept.example.com'
+  __prepare_local_mail_signing
+  __log_is_free_of_warnings_and_errors
+  _run_in_container grep -x 'use_esld = false;' "${SIGNING_CONF_FILE}"
+  assert_success
+
+  __send_authenticated_submission 'dkim-submission-subdomain'
+  __assert_signature_count 'dkim-submission-subdomain' 1
+}
+
+@test 'a warning is logged when the signing config does not use the key of a subdomain' {
+  __create_key 'rsa' 'mail' 'example.com'
+  __log_is_free_of_warnings_and_errors
+  _run_in_container grep -x 'use_esld = true;' "${SIGNING_CONF_FILE}"
+  assert_success
+
+  __create_key 'rsa' 'mail' 'dept.example.com'
+  assert_success
+  assert_output --partial "does not use the new key, because 'dept.example.com' is a subdomain"
+
+  _exec_in_container sed -i 's/^use_esld = true/use_esld = false/' "${SIGNING_CONF_FILE}" /etc/rspamd/override.d/dkim_signing.conf
+  __create_key 'rsa' 'mail' 'other.example.com'
+  __log_is_free_of_warnings_and_errors
 }
 
 # The test client connects from loopback and chooses its EHLO name, as any client does in rootless

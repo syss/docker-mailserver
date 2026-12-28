@@ -141,6 +141,8 @@ After running `setup config dkim`, the key files for your primary domain will be
 
 If you have multiple domains, run `setup config dkim domain <DOMAIN>` for each one to create additional keys. The default config uses a `$domain-$selector` path template, so one `dkim_signing.conf` covers every domain that has a matching key file. Custom selectors are recorded in `/tmp/docker-mailserver/rspamd/dkim_selectors.map`.
 
+Mail from a subdomain (_e.g. `user@dept.example.com`_) is signed with the key of `example.com` (_`use_esld = true`_). If you create your first key for a subdomain, the default config has `use_esld = false` instead: Rspamd then uses the key of exactly the domain of the sender, and does not sign mail from a subdomain that has no key.
+
 An existing `dkim_signing.conf` is never changed. If it does not use the path template (_e.g. one with a `domain` block, as supplied by DMS v16 and earlier_), `setup config dkim` warns and shows the entry to add for a new domain or selector.
 
 /// warning | Migration from OpenDKIM to Rspamd
